@@ -138,9 +138,35 @@ function createServer({ store = makeStore(), fetchFn = globalThis.fetch, runAgen
   });
 }
 
+// --window: open the interface in its own app window (Edge or Chrome app mode, no browser bars) and quit when it closes.
+function openWindow(url) {
+  const { spawn } = require('child_process');
+  const pf = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+  const candidates = process.platform === 'win32'
+    ? pf.flatMap(d => [path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), path.join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')])
+    : ['/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+  const exe = candidates.find(f => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } });
+  if (!exe) return null;
+  // its own profile folder makes it a separate window with its own taskbar entry, and lets us see when it closes
+  const profile = path.join(makeStore().root, 'window');
+  return spawn(exe, ['--app=' + url, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--window-size=1280,860'], { stdio: 'ignore' });
+}
+
 if (require.main === module) {
   const server = createServer();
-  server.listen(PORT, '127.0.0.1', () => console.log('2nd Renaissance is running at http://127.0.0.1:' + PORT));
+  const url = 'http://127.0.0.1:' + PORT + '/';
+  server.on('error', e => {
+    if (e.code === 'EADDRINUSE' && process.argv.includes('--window')) { openWindow(url); return setTimeout(() => process.exit(0), 1000); }   // already running: just open a window
+    console.error(e.message); process.exit(1);
+  });
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log('2nd Renaissance is running at ' + url);
+    if (process.argv.includes('--window')) {
+      const win = openWindow(url);
+      if (!win) { console.log('No Edge or Chrome found. Open ' + url + ' in your browser.'); return; }
+      win.on('exit', () => process.exit(0));
+    }
+  });
 }
 
 module.exports = { createServer };

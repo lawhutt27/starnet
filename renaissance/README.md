@@ -7,19 +7,27 @@ and pack it all into a **Story Kit** folder that you edit in Cinematic Lab. No A
 Built to run on a 4 GB Windows PC: plain Node.js with no npm packages, a browser-based interface with no build step,
 and the heavy thinking done by a cloud model (or a small local model if you prefer free).
 
-> Status: Phase 1 preview. It runs in your browser from a local server. The Tauri desktop window, the Cinematic Lab
-> "Import Story Kit" button and YouTube earnings come in later phases (see the blueprint).
+> Status: Phase 1 preview. The Cinematic Lab "Import Story Kit" button and automatic YouTube earnings come in later
+> phases (see the blueprint).
 
-## Start it (Windows)
+## Install it (Windows desktop app)
 
-1. Install **Node.js LTS** (version 20 or newer) from https://nodejs.org. Accept the defaults.
-2. Download this repository: on GitHub press **Code → Download ZIP**, then unzip it. Or `git clone` it and switch to the
-   `2nd-renaissance` branch.
-3. Open the `renaissance` folder and double-click **Start 2nd Renaissance.cmd**.
-   A black window opens (leave it open; it is the app's engine) and your browser opens at http://127.0.0.1:8790.
-4. To stop the app, close the black window.
+1. On GitHub, open the **Actions** tab of this repository, then the latest **2nd Renaissance desktop** run.
+2. Under **Artifacts**, download **2nd-Renaissance-Windows-installer** and unzip it.
+3. Double-click `2nd Renaissance_0.1.0_x64-setup.exe`. Windows may say "Windows protected your PC" because the app
+   is new and unsigned: click **More info**, then **Run anyway**. It installs for your account only, no admin needed.
+4. Open **2nd Renaissance** from the Start menu. It opens in its own window. Closing the window stops the app.
 
-On Mac or Linux: `cd renaissance && npm start`, then open http://127.0.0.1:8790.
+Everything the app needs, including its engine, is inside the installer. Nothing else to install.
+
+## Or run it from the source folder
+
+1. Install **Node.js LTS** (version 20 or newer) from https://nodejs.org.
+2. Download this repository (**Code > Download ZIP** on the `2nd-renaissance` branch) and unzip it.
+3. In the `renaissance` folder, double-click **Start 2nd Renaissance.cmd**. The app opens in its own window
+   (using Edge's app mode, no browser bars). Closing the window stops the app.
+
+On Mac or Linux: `cd renaissance && node server.js --window`.
 
 ## First run: connect a brain
 
@@ -41,7 +49,7 @@ Your keys stay on this PC, in the app's data folder (`%APPDATA%\2nd Renaissance`
 1. **New story**: type a person, event, place or theme ("The 1927 Mississippi flood"), pick a length and tone,
    press **Start research**.
 2. The story page shows the stages (Planning, Researching, Checking rights, Writing, Ready) and a live line for what
-   each agent is doing. You can leave; the crew keeps working while the black window stays open.
+   each agent is doing. You can minimise the window; the crew keeps working while it is open.
 3. **Waiting on you**: the red badge on *Your stories* counts questions and rights decisions. Answer with the buttons.
    Items marked *You decide* are never downloaded until you press **Use it**.
 4. When it says **Ready**, press **Open folder** to see the Story Kit.
@@ -88,7 +96,7 @@ Settings for federal photos and newsreels. The Historian also reads Wikipedia an
 - **A key "didn't work"**: check it was copied whole, and that the account has credit.
 - **"Ollama isn't running"**: start Ollama from the Start menu, then reopen Settings.
 - **Slow on a 4 GB PC**: use the cloud brain or `qwen3:0.6b`, and close Chrome while a local model is working.
-- **The browser page is blank**: make sure the black window is still open, then reload http://127.0.0.1:8790.
+- **The window is blank**: close it and open 2nd Renaissance again. If it stays blank, restart the PC (another program may be using port 8790).
 
 ## For developers
 
@@ -98,6 +106,9 @@ Settings for federal photos and newsreels. The Historian also reads Wikipedia an
 - `engine/`: StarNet's model providers, agent loop and cost code, copied unchanged by `npm run vendor` (MIT licence,
   see `engine/LICENSE-StarNet`). Don't edit these; re-vendor after pulling upstream.
 - `ui/`: plain HTML, CSS and an ES module.
+- `desktop/`: the Tauri 2 shell (`src-tauri/src/main.rs`). It bundles Node and the files above, starts `server.js`
+  with no console window, and shows the interface in a native window. `.github/workflows/renaissance-desktop.yml`
+  builds the installer on GitHub's Windows machines.
 - `modules/<id>/`: plug-in features. `index.js` exports `{ id, name, icon, routes: [{ method, path, handler(req, res, ctx) }], panel }`.
   Routes mount at `/api/<id><path>`; `ctx` has `store`, `secrets.get/set/delete`, `json`, `readBody`, `emit`.
   The panel is an ES module exporting `default { title, mount(el, api) }`, shown as a sidebar tab.

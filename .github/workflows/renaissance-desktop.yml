@@ -1,0 +1,56 @@
+# Builds the 2nd Renaissance Windows installer. Runs on every push to the 2nd-renaissance branch that touches
+# renaissance/, and on demand (Actions tab > "2nd Renaissance desktop" > Run workflow).
+# The installer appears under the run's Artifacts as "2nd-Renaissance-Windows-installer".
+name: 2nd Renaissance desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [2nd-renaissance]
+    paths: ['renaissance/**', '.github/workflows/renaissance-desktop.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the app
+        working-directory: renaissance
+        run: npm test
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: renaissance/desktop/src-tauri
+
+      - name: Bundle Node.js as the app's engine
+        run: |
+          New-Item -ItemType Directory -Force renaissance/desktop/node | Out-Null
+          Copy-Item (Get-Command node).Source renaissance/desktop/node/node.exe
+          node --version
+
+      - name: Make app icons
+        working-directory: renaissance/desktop
+        run: npx --yes @tauri-apps/cli@2 icon icon.png -o src-tauri/icons
+
+      - name: Build installer
+        working-directory: renaissance/desktop
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 2nd-Renaissance-Windows-installer
+          path: renaissance/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

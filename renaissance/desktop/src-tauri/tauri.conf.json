@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "2nd Renaissance",
+  "version": "0.1.0",
+  "identifier": "app.secondrenaissance.desktop",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "2nd Renaissance",
+    "shortDescription": "Research crew for archival history films",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": {
+      "../../server.js": "app/server.js",
+      "../../package.json": "app/package.json",
+      "../../core/": "app/core/",
+      "../../engine/": "app/engine/",
+      "../../ui/": "app/ui/",
+      "../../modules/": "app/modules/",
+      "../node/": "node/"
+    },
+    "windows": {
+      "nsis": { "installMode": "currentUser" },
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }
+    }
+  }
+}
