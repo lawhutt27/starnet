@@ -22,6 +22,7 @@ ev.onmessage = e => {
   if (type === 'story.ask') toast('A question is waiting for you.');
   if (type === 'story.done') toast('Story Kit ready.');
   if (type === 'story.error') toast(data.message);
+  if (/\.error$/.test(type) && !type.startsWith('story.') && data && data.message) toast(data.message);   // modules report failures the same way
 };
 
 // ---------- navigation ----------
