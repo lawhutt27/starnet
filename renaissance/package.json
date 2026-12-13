@@ -1,0 +1,14 @@
+{
+  "name": "2nd-renaissance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop research crew that finds real archival media for history films and hands it to Cinematic Lab.",
+  "license": "MIT",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "vendor": "node scripts/vendor-engine.mjs"
+  }
+}
