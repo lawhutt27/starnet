@@ -49,6 +49,22 @@ jobs:
         working-directory: renaissance/desktop
         run: npx --yes @tauri-apps/cli@2 build
 
+      - name: Check the packaged app starts its engine
+        run: |
+          $rel = "renaissance/desktop/src-tauri/target/release"
+          Get-ChildItem $rel/app, $rel/node | Select-Object FullName | Format-Table -AutoSize | Out-String -Width 300
+          $app = Start-Process -PassThru "$rel/second-renaissance.exe"
+          $ok = $false
+          for ($i = 0; $i -lt 40 -and -not $ok; $i++) {
+            Start-Sleep 1
+            try { $r = Invoke-RestMethod http://127.0.0.1:8790/api/status; $ok = $r.app -eq '2nd Renaissance' } catch {}
+          }
+          Write-Host "---- engine.log ----"; Get-Content "$env:APPDATA/2nd Renaissance/logs/engine.log" -ErrorAction SilentlyContinue
+          Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
+          Get-Process node -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "The packaged app's engine did not answer on port 8790" }
+          Write-Host "Engine answered: $($r.app), $($r.crew.Count) agents"
+
       - uses: actions/upload-artifact@v4
         with:
           name: 2nd-Renaissance-Windows-installer
