@@ -17,7 +17,11 @@ async function runAgent(o) {
   const tools = o.tools || [];
   const byWire = new Map(tools.map(t => [wireName(t.name), t]));
   const wire = tools.map(t => ({ type: 'function', function: { name: wireName(t.name), description: t.description, parameters: t.parameters || { type: 'object', properties: {} } } }));
-  const emit = (type, data) => { try { o.emit && o.emit(type, data || {}); } catch (_) {} };
+  let lastError = null;
+  const emit = (type, data) => {
+    if (type === 'agent.run.error' && data && data.message) lastError = data;
+    try { o.emit && o.emit(type, data || {}); } catch (_) {}
+  };
   const dispatch = async (c) => {
     const t = byWire.get(wireName(c.name));
     if (!t) return { ok: false, isError: true, content: 'Unknown tool ' + c.name, summary: 'error' };
@@ -42,8 +46,15 @@ async function runAgent(o) {
   return {
     text: result.text || '',
     usd: result.usd || 0, tokens: result.tokens || 0, turns: result.turns || 0,
-    stopReason: result.reason || null, raw: result
+    stopReason: result.reason || null, raw: result,
+    // The provider's own explanation when the run failed, worded for this app's Settings screen.
+    error: result.reason === 'error' ? plainError(lastError, result) : null
   };
+}
+
+function plainError(e, result) {
+  const msg = String((e && e.message) || 'The model did not answer (' + (result.failureCode || 'unknown error') + ').');
+  return msg.replace(/SETTINGS\s*→\s*[A-Z &]+/g, 'Settings').replace(/\bStarNet\b/g, '2nd Renaissance').replace(/\bCommander\b/g, 'you');
 }
 
 module.exports = { makeProvider, runAgent };

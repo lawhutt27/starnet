@@ -36,3 +36,11 @@ test('runAgent drives the vendored loop through a tool call to an answer', async
   assert.deepStrictEqual(seen, ['Bessie Coleman']);
   assert.match(JSON.stringify(r.raw), /1 result for Bessie Coleman/);
 });
+
+test('a provider failure comes back as a plain error message', async () => {
+  const { makeProvider } = require('../core/engine.js');
+  const r = await runAgent({ provider: makeProvider({ provider: 'custom', baseUrl: 'http://127.0.0.1:9/v1' }), model: 'x', agentId: 'head', system: 's', task: 't', tools: [] });
+  assert.strictEqual(r.stopReason, 'error');
+  assert.match(r.error, /fetch failed/);
+  assert.doesNotMatch(r.error, /SETTINGS →|StarNet/);
+});

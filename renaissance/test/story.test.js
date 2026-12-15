@@ -41,3 +41,32 @@ test('a story stops with a plain message when no brain is connected', async () =
   const s = runner.create({ brief: 'x' }); await runner.run(s.id);
   assert.match(store.story(s.id).error, /No brain is connected/);
 });
+
+test('a model error is shown in plain words, not as a missing plan', async () => {
+  const store = makeStore(fs.mkdtempSync(path.join(os.tmpdir(), 'ren-')));
+  store.saveSettings({ brains: { cloud: { provider: 'openrouter', model: 'openrouter/auto' }, local: null } });
+  const runner = makeStoryRunner({ store, providerFor: () => ({}), runAgent: async () => ({ text: '', usd: 0, tokens: 0, error: 'Your key was refused (401).' }) });
+  const s = runner.create({ brief: 'x' }); await runner.run(s.id);
+  assert.match(store.story(s.id).error, /Team Head could not reach its model \(openrouter, openrouter\/auto\): Your key was refused/);
+});
+
+test('a plan written as text instead of a tool call is still used', async () => {
+  const store = makeStore(fs.mkdtempSync(path.join(os.tmpdir(), 'ren-')));
+  store.saveSettings({ brains: { cloud: null, local: { provider: 'ollama', model: 'qwen3:1.7b' } } });
+  const runner = makeStoryRunner({ store, providerFor: () => ({}), fetch: async () => ({ ok: true, json: async () => ({}) }),
+    runAgent: async o => ({ text: o.agentId === 'head' ? '1. Early life - Texas\n2. Flight school - France' : 'ok', usd: 0, tokens: 1 }) });
+  const s = runner.create({ brief: 'x' }); await runner.run(s.id);
+  const done = store.story(s.id);
+  assert.deepStrictEqual(done.beats.map(b => b.title), ['Early life', 'Flight school']);
+  assert.strictEqual(done.status, 'ready', done.error);
+});
+
+test('when no plan comes back at all, the message says what to do', async () => {
+  const store = makeStore(fs.mkdtempSync(path.join(os.tmpdir(), 'ren-')));
+  store.saveSettings({ brains: { cloud: null, local: { provider: 'ollama', model: 'qwen3:0.6b' } } });
+  let calls = 0;
+  const runner = makeStoryRunner({ store, providerFor: () => ({}), runAgent: async () => { calls++; return { text: 'Sure! Let me think.', usd: 0, tokens: 1 }; } });
+  const s = runner.create({ brief: 'x' }); await runner.run(s.id);
+  assert.strictEqual(calls, 2);
+  assert.match(store.story(s.id).error, /qwen3:0\.6b\) did not make a plan.*connect a cloud brain/);
+});

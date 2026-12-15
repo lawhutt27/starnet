@@ -19,9 +19,9 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -65,7 +65,7 @@ jobs:
           if (-not $ok) { throw "The packaged app's engine did not answer on port 8790" }
           Write-Host "Engine answered: $($r.app), $($r.crew.Count) agents"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: 2nd-Renaissance-Windows-installer
           path: renaissance/desktop/src-tauri/target/release/bundle/nsis/*.exe

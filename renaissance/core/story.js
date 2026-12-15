@@ -40,6 +40,11 @@ function makeStoryRunner({ store, runAgent, providerFor, emit = () => {}, fetch 
       task, tools, maxIters: extra.maxIters || 14, maxCostUsd: Math.min(left, 0.5), signal: live.get(s.id) && live.get(s.id).abort.signal,
       emit: (type, d) => { if (type === 'agent.tool_call') note(s, agentId, describe(d.name, d.argsSummary)); }
     });
+    if (r.error) {
+      store.spend({ storyId: s.id, agentId, model: brain.model, provider: brain.provider, usd: r.usd, tokens: r.tokens, local: brain.provider === 'ollama' || brain.provider === 'custom' });
+      s.spend += r.usd; store.saveStory(s);
+      throw new Error(agent.name + ' could not reach its model (' + brain.provider + ', ' + (brain.model || 'no model set') + '): ' + r.error);
+    }
     s.spend += r.usd;
     store.spend({ storyId: s.id, agentId, model: brain.model, provider: brain.provider, usd: r.usd, tokens: r.tokens, local: brain.provider === 'ollama' || brain.provider === 'custom' });
     store.saveStory(s); emit('story.update', { storyId: s.id });
@@ -78,8 +83,16 @@ function makeStoryRunner({ store, runAgent, providerFor, emit = () => {}, fetch 
     live.set(s.id, { abort: new AbortController(), waiting: new Map() });
     try {
       s.status = 'planning'; store.saveStory(s);
-      await runOne(s, 'head', 'Plan the story now with plan.write.', { label: 'Planning the story' });
-      if (!s.beats.length) throw new Error('The Team Head did not produce a plan.');
+      const first = await runOne(s, 'head', 'Plan the story now by calling the plan_write tool.', { label: 'Planning the story' });
+      // Small models often write the plan as text instead of calling the tool: use their list if there is one,
+      // otherwise ask once more, firmly.
+      if (!s.beats.length) s.beats = beatsFromText(first.text);
+      if (!s.beats.length) {
+        const again = await runOne(s, 'head', 'You must call the plan_write tool now with 5 to 9 beats. Do not reply with text.', { label: 'Planning the story (second try)', maxIters: 4 });
+        if (!s.beats.length) s.beats = beatsFromText(again.text);
+      }
+      if (!s.beats.length) throw new Error('The Team Head\'s model (' + (modelFor(byId.head, store.settings().brains) || {}).model + ') did not make a plan. Small local models sometimes cannot use tools: connect a cloud brain in Settings, or pick a larger local model, then press Continue.');
+      store.saveStory(s);
       const beatList = s.beats.map(b => b.id + ': ' + b.title + ' - ' + (b.summary || '')).join('\n');
 
       s.status = 'researching'; store.saveStory(s);
@@ -120,9 +133,19 @@ function makeStoryRunner({ store, runAgent, providerFor, emit = () => {}, fetch 
   return { create, run, answer, decideItem, buildKit, stop, isRunning: id => live.has(id) };
 }
 
+// "1. Early life - born in Texas" / "- Flight school" lines -> beats
+function beatsFromText(text) {
+  const lines = String(text || '').split('\n').map(l => l.trim()).filter(l => /^(\d+[.)]|[-*•])\s+\S/.test(l));
+  return lines.slice(0, 12).map((l, i) => {
+    const body = l.replace(/^(\d+[.)]|[-*•])\s+/, '').replace(/\*\*/g, '');
+    const [title, ...rest] = body.split(/\s+[-–—:]\s+|:\s+/);
+    return { id: 'b' + (i + 1), title: title.slice(0, 100), summary: rest.join(' ').slice(0, 300) };
+  }).filter(b => b.title);
+}
+
 function describe(tool, args) {
   const a = String(args || '').slice(0, 70);
   return ({ archive_search: 'Searching archives: ', candidate_keep: 'Kept an item ', wiki_search: 'Searching Wikipedia: ', wiki_read: 'Reading ', web_read: 'Reading ', doc_write: 'Writing ', plan_write: 'Writing the plan', ask_user: 'Asking you a question', rights_review: 'Reviewing rights ' }[tool] || tool + ' ') + (tool === 'plan_write' || tool === 'ask_user' ? '' : a);
 }
 
-module.exports = { makeStoryRunner };
+module.exports = { makeStoryRunner, beatsFromText };
